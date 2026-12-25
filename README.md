@@ -37,6 +37,7 @@ comportement anormal près d'un câble permet de prévenir les opérateurs.
 |---|---|---|---|
 | Positions des navires (AIS) | [Digitraffic](https://www.digitraffic.fi/en/marine-traffic/) (Fintraffic, Finlande) | MQTT sur websocket, `wss://meri.digitraffic.fi:443/mqtt`, topic `vessels-v2/+/location` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Câbles et gazoducs | [EMODnet Human Activities](https://emodnet.ec.europa.eu/en/human-activities) | Service WFS : couches `bshcontiscables`, `pcablesbshcontis`, `pipelines` (gaz seulement) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Côtes et frontières | [Natural Earth](https://www.naturalearthdata.com/), via le paquet `world-atlas` | Livré avec la page web | Domaine public |
 | Images radar (bonus) | xView3, Sentinel-1 (Copernicus) | Fichiers, pas en temps réel | à vérifier avant usage |
 
 Chaque licence est vérifiée dans la documentation officielle **avant** d'écrire
