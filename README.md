@@ -47,7 +47,7 @@ le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
 | # | Étape | État |
 |---|---|---|
 | 1 | Structure et README | fait |
-| 2 | PostGIS avec Docker | à faire |
+| 2 | PostGIS avec Docker | fait |
 | 3 | Chargement des câbles | à faire |
 | 4 | Réception des positions AIS | à faire |
 | 5 | Envoi dans Kafka | à faire |
@@ -59,5 +59,14 @@ le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
 | 11 | Agents : enquêteur, contradicteur, rédacteur | à faire |
 | 12 | API, Airflow, surveillance, mise en ligne | à faire |
 
-Les mots de passe iront dans un fichier `.env`, jamais envoyé sur GitHub
-(voir `.gitignore`).
+## Démarrer
+
+Prérequis : Git, Docker Desktop.
+
+```powershell
+copy .env.example .env      # puis choisir un vrai mot de passe dans .env
+docker compose up -d --wait # lance la base PostgreSQL + PostGIS
+```
+
+Le fichier `.env` contient les mots de passe : il n'est jamais envoyé sur
+GitHub (voir `.gitignore`).
