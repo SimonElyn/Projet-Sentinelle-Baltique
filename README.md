@@ -4,8 +4,8 @@ Surveillance des navires qui passent près des câbles sous-marins de la mer Bal
 
 Le système reçoit les positions des navires en direct, repère les comportements
 suspects (par exemple un navire très lent juste au-dessus d'un câble), leur donne
-un score de risque, fait enquêter des agents IA locaux et affiche le tout sur un
-globe 3D.
+un score de risque, fait enquêter des agents IA locaux et affiche le tout sur une
+carte 2D ou un globe 3D.
 
 > **Un humain décide toujours.** Le système propose, il ne sanctionne rien.
 > L'envoi d'alertes vers l'extérieur est **simulé**.
@@ -39,6 +39,7 @@ comportement anormal près d'un câble permet de prévenir les opérateurs.
 | Navires du sud de la Baltique | [Open Waters AIS](https://openwaters.io/ais/) (récepteurs de bénévoles) | Flux web continu, `https://ais.openwaters.io/v1/stream` | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), service gratuit pour un usage non commercial |
 | Câbles et gazoducs | [EMODnet Human Activities](https://emodnet.ec.europa.eu/en/human-activities) | Service WFS : couches `bshcontiscables`, `pcablesbshcontis`, `pipelines` (gaz, pétrole, et longues conduites au contenu non précisé) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Câbles électriques et télécoms | [OpenStreetMap](https://www.openstreetmap.org/copyright) | API Overpass, `python -m sentinelle.osm` | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| Câbles des îles estoniennes | [Registres officiels estoniens](https://gsavalik.envir.ee/geoserver/web/) (TTJA, Maa- ja Ruumiamet) | Service WFS, `python -m sentinelle.estonie` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Côtes et frontières | [Natural Earth](https://www.naturalearthdata.com/), via le paquet `world-atlas` | Livré avec la page web | Domaine public |
 | Images radar (bonus) | xView3, Sentinel-1 (Copernicus) | Fichiers, pas en temps réel | à vérifier avant usage |
 
@@ -53,6 +54,8 @@ le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
   (https://emodnet.ec.europa.eu/en/). The data originator is Cogea Srl. »
 - Câbles électriques et télécoms : © les contributeurs d'OpenStreetMap, licence ODbL.
   Une base de données tirée de ces tracés, si elle est publiée, doit garder cette licence.
+- Câbles estoniens : Kliimaministeerium, TTJA et Maa- ja Ruumiamet. Pour la fibre optique,
+  le registre donne les permis accordés : un câble peut ne pas être encore posé.
 
 EMODnet ne donne en Baltique que les câbles des eaux allemandes. OpenStreetMap ajoute
 les autres (Estlink, NordBalt, SwePol, C-Lion1...). Il est rempli par des bénévoles :
@@ -103,6 +106,7 @@ python -m venv .venv
 pip install -r requirements.txt
 python -m sentinelle.cables # câbles et gazoducs d'EMODnet
 python -m sentinelle.osm    # puis les câbles d'OpenStreetMap
+python -m sentinelle.estonie # et ceux des registres estoniens
 python -m sentinelle.ais --seconds 30  # affiche les positions AIS en direct
 python -m sentinelle.producer          # navires du nord vers Kafka
 python -m sentinelle.producer --source sud  # navires du sud (autre terminal)
@@ -110,7 +114,7 @@ python -m sentinelle.alerts            # dans un autre terminal : crée les aler
 python -m pytest            # lance les tests
 ```
 
-Pour voir le globe 3D, puis ouvrir http://localhost:5173 :
+Pour voir la carte (2D, ou globe 3D au choix), puis ouvrir http://localhost:5173 :
 
 ```powershell
 python -m sentinelle.export # écrit les câbles et alertes pour la page web
