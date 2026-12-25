@@ -20,6 +20,7 @@ def test_valid_position_is_kept() -> None:
 
 def test_position_outside_baltic_is_dropped() -> None:
     assert parse_location(TOPIC, payload(lat=40.0)) is None
+    assert parse_location(TOPIC, payload(lat=63.0)) is None  # aucun câble connu si haut
 
 
 def test_unknown_speed_is_dropped() -> None:

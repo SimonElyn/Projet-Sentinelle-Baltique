@@ -16,8 +16,9 @@ import paho.mqtt.client as mqtt
 HOST = "meri.digitraffic.fi"
 TOPIC = "vessels-v2/+/location"
 APP_NAME = "SentinelleBaltique/0.1"
-# Mêmes limites que les câbles : on jette tôt ce qui est hors zone.
-LAT_MIN, LAT_MAX, LON_MIN, LON_MAX = 53.0, 66.0, 9.0, 31.0
+# On jette tôt ce qui est hors zone.
+# Au nord de 62 degrés, aucun câble connu : inutile d'y suivre les navires.
+LAT_MIN, LAT_MAX, LON_MIN, LON_MAX = 53.0, 62.0, 9.0, 31.0
 # En AIS, 102.3 nœuds veut dire « vitesse inconnue ».
 SOG_UNKNOWN = 102.3
 

@@ -1,5 +1,5 @@
 import {
-  ArcType, BoundingSphere, Cartesian3, Color, EllipsoidTerrainProvider, GeoJsonDataSource, HeadingPitchRange, ImageryLayer,
+  ArcType, BoundingSphere, Cartesian3, Cartographic, Color, EllipsoidTerrainProvider, GeoJsonDataSource, HeadingPitchRange, ImageryLayer,
   Math as CesiumMath, NearFarScalar, PolylineDashMaterialProperty, Rectangle,
   SceneMode, ScreenSpaceEventType, Viewer, WebMercatorProjection,
   WebMercatorTilingScheme,
@@ -16,9 +16,11 @@ const CABLE_COLORS = {
   pipeline: Color.fromCssColorString("#ff9d3c"),
 };
 
+// Aucun câble plus au nord : la carte 2D s'arrête là.
+const NORTH_LIMIT = 62;
 // En 2D : le cadre à montrer (ouest, sud, est, nord).
-const FLAT_VIEW = Rectangle.fromDegrees(9, 53.3, 31, 66);
-const FLAT_FARTHEST_METERS = 5_000_000;
+const FLAT_VIEW = Rectangle.fromDegrees(9.3, 53.6, 29.2, NORTH_LIMIT);
+const FLAT_FARTHEST_METERS = 3_000_000;
 // En 3D : point visé, inclinaison (-90 = vue du dessus) et distance en mètres.
 const GLOBE_VIEW = { lon: 20.5, lat: 57, pitch: -65, range: 5_000_000 };
 const ALERT_PITCH = -60;
@@ -27,7 +29,7 @@ const CLICK_PIXELS = 14;
 const MAX_PICKED = 10;
 
 // Mêmes limites que le filtre des positions dans sentinelle/ais.py.
-const ZONE = [9, 53, 31, 53, 31, 66, 9, 66, 9, 53];
+const ZONE = [9, 53, 31, 53, 31, NORTH_LIMIT, 9, NORTH_LIMIT, 9, 53];
 
 function flyTo(viewer, { lon, lat, pitch, range }, duration) {
   viewer.camera.flyToBoundingSphere(new BoundingSphere(Cartesian3.fromDegrees(lon, lat)), {
@@ -38,7 +40,11 @@ function flyTo(viewer, { lon, lat, pitch, range }, duration) {
 
 function showAll(viewer) {
   if (viewer.scene.mode === SceneMode.SCENE2D) {
-    viewer.camera.setView({ destination: FLAT_VIEW });
+    const { camera, scene } = viewer;
+    camera.setView({ destination: FLAT_VIEW });
+    // Fenêtre étroite : la hauteur en trop montre le sud, pas le vide au nord.
+    const north = scene.mapProjection.project(Cartographic.fromDegrees(0, NORTH_LIMIT)).y;
+    camera.position.y = Math.min(camera.position.y, north - camera.frustum.top);
   } else {
     flyTo(viewer, GLOBE_VIEW, 0);
   }
@@ -73,6 +79,7 @@ function createViewer(container, flat) {
   scene.globe.showGroundAtmosphere = false;
   if (flat) {
     scene.screenSpaceCameraController.maximumZoomDistance = FLAT_FARTHEST_METERS;
+    scene.globe.cartographicLimitRectangle = Rectangle.fromDegrees(-180, -85, 180, NORTH_LIMIT);
   } else {
     scene.skyAtmosphere.atmosphereLightIntensity = 90; // halo plus lumineux
     // De loin, on devine les pays de l'autre côté ; de près, la sphère est opaque.
