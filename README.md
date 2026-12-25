@@ -59,7 +59,7 @@ le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
 | 3 | Chargement des câbles | fait |
 | 4 | Réception des positions AIS | fait |
 | 5 | Envoi dans Kafka | fait |
-| 6 | Alerte : navire lent près d'un câble | à faire |
+| 6 | Alerte : navire lent près d'un câble | fait |
 | 7 | Tests des règles | à faire |
 | 8 | Globe 3D simple | à faire |
 | 9 | Nettoyage avec Spark | à faire |
@@ -80,6 +80,7 @@ pip install -r requirements.txt
 python -m sentinelle.cables # télécharge et charge les câbles
 python -m sentinelle.ais --seconds 30  # affiche les positions AIS en direct
 python -m sentinelle.producer          # envoie les positions dans Kafka
+python -m sentinelle.alerts            # dans un autre terminal : crée les alertes
 python -m pytest            # lance les tests
 ```
 

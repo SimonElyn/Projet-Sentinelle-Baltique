@@ -5,13 +5,13 @@ Usage : python -m sentinelle.cables
 """
 import json
 import logging
-import os
 import urllib.parse
 import urllib.request
 from collections.abc import Iterator
 
 import psycopg
-from dotenv import load_dotenv
+
+from sentinelle.db import connect
 
 WFS_URL = "https://ows.emodnet-humanactivities.eu/wfs"
 # Ordre latitude, longitude : c'est l'ordre officiel d'EPSG:4326 en WFS 2.0.
@@ -27,25 +27,28 @@ KEPT_PIPELINE_MEDIUMS = {"Gas", "Oil"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cables (
-    id   serial PRIMARY KEY,
-    kind text NOT NULL,
-    name text,
-    geom geometry(MultiLineString, 4326) NOT NULL
+    id        serial PRIMARY KEY,
+    source_id text NOT NULL UNIQUE,
+    kind      text NOT NULL,
+    name      text,
+    geom      geometry(MultiLineString, 4326) NOT NULL
 );
-CREATE INDEX IF NOT EXISTS cables_geom_idx ON cables USING gist (geom);
+CREATE INDEX IF NOT EXISTS cables_geog_idx ON cables USING gist ((geom::geography));
 """
 
+# Les tracés bruts ont 900 000 points, trop lourds à comparer à chaque position.
+# 0.0001 degré (environ 10 m) en garde moins de 4 000 : négligeable face au seuil
+# d'alerte. ON CONFLICT : recharger ne casse pas les alertes liées à un câble.
+UPSERT = """
+INSERT INTO cables (source_id, kind, name, geom)
+VALUES (%s, %s, %s, ST_Multi(ST_SimplifyPreserveTopology(ST_GeomFromGeoJSON(%s), 0.0001)))
+ON CONFLICT (source_id) DO UPDATE
+SET kind = EXCLUDED.kind, name = EXCLUDED.name, geom = EXCLUDED.geom
+"""
+
+Row = tuple[str, str, str | None, str]
+
 log = logging.getLogger(__name__)
-
-
-def connect() -> psycopg.Connection:
-    load_dotenv()
-    return psycopg.connect(
-        host=os.getenv("POSTGRES_HOST", "localhost"),
-        dbname=os.environ["POSTGRES_DB"],
-        user=os.environ["POSTGRES_USER"],
-        password=os.environ["POSTGRES_PASSWORD"],
-    )
 
 
 def fetch_layer(layer: str) -> list[dict]:
@@ -62,25 +65,20 @@ def fetch_layer(layer: str) -> list[dict]:
         return json.load(response)["features"]
 
 
-def to_rows(features: list[dict], kind: str) -> Iterator[tuple[str, str | None, str]]:
+def to_rows(features: list[dict], kind: str) -> Iterator[Row]:
     for feature in features:
         props = feature["properties"]
         if kind == "pipeline" and props.get("medium") not in KEPT_PIPELINE_MEDIUMS:
             continue
         name = props.get("name_") or props.get("name")
-        yield kind, name, json.dumps(feature["geometry"])
+        yield feature["id"], kind, name, json.dumps(feature["geometry"])
 
 
-def load(conn: psycopg.Connection, rows: list[tuple[str, str | None, str]]) -> None:
+def load(conn: psycopg.Connection, rows: list[Row]) -> None:
     with conn.transaction():
         conn.execute(SCHEMA)
-        conn.execute("TRUNCATE cables RESTART IDENTITY")
         with conn.cursor() as cur:
-            cur.executemany(
-                "INSERT INTO cables (kind, name, geom) "
-                "VALUES (%s, %s, ST_Multi(ST_GeomFromGeoJSON(%s)))",
-                rows,
-            )
+            cur.executemany(UPSERT, rows)
 
 
 def main() -> None:

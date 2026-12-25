@@ -4,7 +4,7 @@ LINE = {"type": "MultiLineString", "coordinates": [[[11.0, 54.0], [11.1, 54.1]]]
 
 
 def feature(**props: str | None) -> dict:
-    return {"properties": props, "geometry": LINE}
+    return {"id": "couche.1", "properties": props, "geometry": LINE}
 
 
 def test_pipelines_keep_only_gas_and_oil() -> None:
@@ -14,4 +14,4 @@ def test_pipelines_keep_only_gas_and_oil() -> None:
 
 def test_cables_are_all_kept_with_their_name() -> None:
     rows = list(to_rows([feature(name_="Baltic Cable")], "power"))
-    assert rows[0][:2] == ("power", "Baltic Cable")
+    assert rows[0][:3] == ("couche.1", "power", "Baltic Cable")
