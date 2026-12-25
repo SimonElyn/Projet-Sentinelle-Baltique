@@ -1,32 +1,30 @@
 import {
-  ArcType, BoundingSphere, Cartesian3, Color, DistanceDisplayCondition, GeoJsonDataSource,
-  HeadingPitchRange, ImageryLayer, Math as CesiumMath, NearFarScalar, PolylineGlowMaterialProperty,
+  ArcType, BoundingSphere, Cartesian3, Color, GeoJsonDataSource, HeadingPitchRange, ImageryLayer,
+  Math as CesiumMath, NearFarScalar, PolylineDashMaterialProperty,
   ScreenSpaceEventType, Viewer,
 } from "cesium";
 import "cesium/Build/Cesium/Widgets/widgets.css";
 import { useEffect, useRef } from "react";
 import { hologramProvider } from "./hologram.js";
+import { ALWAYS_ON_TOP_METERS, shipsLayer, targetIcon } from "./ships.js";
 
 const CABLE_COLORS = {
-  telecom: Color.fromCssColorString("#ff7ae0"),
-  power: Color.fromCssColorString("#ffe14d"),
-  unknown: Color.fromCssColorString("#6dff9c"),
+  telecom: Color.fromCssColorString("#c58bff"),
+  power: Color.fromCssColorString("#ffe27a"),
+  unknown: Color.fromCssColorString("#8fa6b8"),
   pipeline: Color.fromCssColorString("#ff9d3c"),
 };
-const ALERT_COLOR = Color.fromCssColorString("#ff2f45");
 
 // Point visé, inclinaison de la caméra (-90 = vue du dessus) et distance en mètres.
 const VIEWS = {
   planet: { lon: 15, lat: 38, pitch: -90, range: 13_500_000 },
   baltic: { lon: 20.5, lat: 59, pitch: -48, range: 2_400_000 },
 };
-const ALERT_VIEW = { pitch: -60, range: 260_000 };
+const ALERT_VIEW = { pitch: -60, range: 60_000 };
+const CLOSEST_METERS = 8_000;
 
 // Mêmes limites que le filtre des positions dans sentinelle/ais.py.
 const ZONE = [9, 53, 31, 53, 31, 66, 9, 66, 9, 53];
-
-// Hauteur du faisceau d'une alerte à 100 % de risque.
-const BEAM_METERS = 600_000;
 
 function flyTo(viewer, { lon, lat, pitch, range }, duration) {
   viewer.camera.flyToBoundingSphere(new BoundingSphere(Cartesian3.fromDegrees(lon, lat)), {
@@ -58,6 +56,16 @@ function createViewer(container) {
   return viewer;
 }
 
+async function addCables(viewer, cables, width, alpha) {
+  // Plaqués au sol : sinon, de près, les lignes passent en partie sous la surface.
+  const source = await GeoJsonDataSource.load(cables, { clampToGround: true });
+  for (const entity of source.entities.values) {
+    entity.polyline.width = width;
+    entity.polyline.material = CABLE_COLORS[entity.properties.kind.getValue()].withAlpha(alpha);
+  }
+  if (!viewer.isDestroyed()) viewer.dataSources.add(source);
+}
+
 export default function Globe({ cables, alerts, selected, onSelect, view }) {
   const container = useRef(null);
   const viewerRef = useRef(null);
@@ -72,42 +80,27 @@ export default function Globe({ cables, alerts, selected, onSelect, view }) {
         positions: Cartesian3.fromDegreesArray(ZONE),
         arcType: ArcType.RHUMB, // suit les parallèles, comme le filtre
         clampToGround: true,
-        width: 2,
-        material: Color.WHITE,
+        width: 1.5,
+        material: new PolylineDashMaterialProperty({ color: Color.WHITE.withAlpha(0.55), dashLength: 14 }),
       },
     });
 
-    // Plaqués au sol : sinon, de près, les lignes passent en partie sous la surface.
-    GeoJsonDataSource.load(cables, { clampToGround: true }).then((source) => {
-      for (const entity of source.entities.values) {
-        entity.polyline.width = 2.5;
-        entity.polyline.material = CABLE_COLORS[entity.properties.kind.getValue()];
-      }
-      if (!viewer.isDestroyed()) viewer.dataSources.add(source);
-    });
+    // Un large trait transparent sous un trait fin : l'effet lumineux de Cesium
+    // blanchit le centre des lignes, on ne distinguerait plus les couleurs.
+    addCables(viewer, cables, 8, 0.16).then(() => addCables(viewer, cables, 1.8, 1));
 
-    for (const alert of alerts.features) {
-      const [lon, lat] = alert.geometry.coordinates;
-      const { id, score } = alert.properties;
-      viewer.entities.add({
-        id: `alert-${id}`,
-        position: Cartesian3.fromDegrees(lon, lat),
-        point: {
-          pixelSize: 9, color: ALERT_COLOR, outlineColor: Color.WHITE, outlineWidth: 1.5,
-          disableDepthTestDistance: 4e6, // de près, le sol ne coupe pas le point en deux
-        },
-        polyline: {
-          positions: Cartesian3.fromDegreesArrayHeights([lon, lat, 0, lon, lat, score * BEAM_METERS]),
-          arcType: ArcType.NONE,
-          width: 9,
-          distanceDisplayCondition: new DistanceDisplayCondition(1_000_000), // gênant de près
-          material: new PolylineGlowMaterialProperty({ color: ALERT_COLOR, glowPower: 0.25, taperPower: 0.6 }),
-        },
-      });
-    }
+    viewer.dataSources.add(shipsLayer(alerts));
     viewer.screenSpaceEventHandler.setInputAction((click) => {
-      const id = viewer.scene.pick(click.position)?.id?.id;
-      const alert = alerts.features.find((a) => `alert-${a.properties.id}` === id);
+      const picked = viewer.scene.pick(click.position)?.id;
+      if (Array.isArray(picked)) {
+        const sphere = BoundingSphere.fromPoints(picked.map((ship) => ship.position.getValue()));
+        const range = Math.max(sphere.radius * 4, CLOSEST_METERS);
+        viewer.camera.flyToBoundingSphere(sphere, {
+          offset: new HeadingPitchRange(0, CesiumMath.toRadians(ALERT_VIEW.pitch), range), duration: 1.5,
+        });
+        return;
+      }
+      const alert = alerts.features.find((a) => String(a.properties.id) === picked?.id);
       if (alert) onSelect(alert);
     }, ScreenSpaceEventType.LEFT_CLICK);
 
@@ -115,8 +108,18 @@ export default function Globe({ cables, alerts, selected, onSelect, view }) {
   }, [cables, alerts, onSelect]);
 
   useEffect(() => {
-    const [lon, lat] = selected?.geometry.coordinates ?? [];
-    flyTo(viewerRef.current, selected ? { lon, lat, ...ALERT_VIEW } : VIEWS[view], 2);
+    const viewer = viewerRef.current;
+    if (!selected) {
+      flyTo(viewer, VIEWS[view.name], 2);
+      return undefined;
+    }
+    const [lon, lat] = selected.geometry.coordinates;
+    flyTo(viewer, { lon, lat, ...ALERT_VIEW }, 2);
+    const target = viewer.entities.add({
+      position: Cartesian3.fromDegrees(lon, lat),
+      billboard: { image: targetIcon(), scale: 0.7, disableDepthTestDistance: ALWAYS_ON_TOP_METERS },
+    });
+    return () => !viewer.isDestroyed() && viewer.entities.remove(target);
   }, [selected, view]);
 
   return <div id="globe" ref={container} />;

@@ -10,6 +10,7 @@ import pytest
 
 from sentinelle import alerts, cables
 from sentinelle.db import connect
+from sentinelle.export import QUERIES
 
 # Faux câble horizontal de 57 km, à la latitude 59. Sa longueur est voulue : sans
 # le redécoupage fait au chargement, la distance serait fausse d'environ 107 m.
@@ -59,3 +60,12 @@ def test_reloading_cables_keeps_alerts(conn: psycopg.Connection) -> None:
     cables.load(conn, [("test.1", "telecom", "Nouveau nom", CABLE)])
     row = conn.execute("SELECT c.name FROM alerts a JOIN cables c ON c.id = a.cable_id").fetchone()
     assert row == ("Nouveau nom",)
+
+
+def test_globe_shows_only_the_last_alert_of_a_ship(conn: psycopg.Connection) -> None:
+    alerts.check(conn, ship())
+    two_hours_later = alerts.check(conn, ship(time=1_700_007_200))
+    alerts.check(conn, ship(mmsi=2))
+    shown = {row[1]: row[0] for row in conn.execute(QUERIES["alerts"])}
+    assert set(shown) == {1, 2}
+    assert shown[1] == two_hours_later["id"]

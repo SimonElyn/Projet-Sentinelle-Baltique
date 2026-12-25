@@ -24,12 +24,12 @@ nav button { display: flex; align-items: center; justify-content: center; gap: .
 nav button[aria-pressed="true"] { color: #04121d; background: var(--cyan); }
 .legend { display: grid; gap: .15rem; margin-top: 1rem; font-size: .85rem; }
 .legend li::before {
-  content: ""; display: inline-block; width: 22px; height: 3px; margin-right: .5rem;
-  vertical-align: middle; background: currentcolor;
+  content: ""; display: inline-block; width: 22px; height: 2px; margin-right: .5rem;
+  vertical-align: middle; background: currentcolor; box-shadow: 0 0 6px currentcolor;
 }
-.telecom { color: #ff7ae0; }
-.power { color: #ffe14d; }
-.unknown { color: #6dff9c; }
+.telecom { color: #c58bff; }
+.power { color: #ffe27a; }
+.unknown { color: #8fa6b8; }
 .pipeline { color: #ff9d3c; }
 .alerts button {
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem;

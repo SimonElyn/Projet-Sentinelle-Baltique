@@ -10,14 +10,18 @@ from sentinelle.db import connect
 
 OUT_DIR = Path(__file__).parent.parent / "web" / "public" / "data"
 
+# Un navire arrêté crée une alerte par heure : le globe montre seulement la dernière.
 QUERIES = {
     "cables": "SELECT id, kind, name, geom FROM cables",
     "alerts": """
-        SELECT a.id, a.mmsi, a.seen_at, a.sog, a.distance_m, a.score,
-               c.kind AS cable_kind, c.name AS cable_name,
-               ST_SetSRID(ST_MakePoint(a.lon, a.lat), 4326) AS geom
-        FROM alerts a JOIN cables c ON c.id = a.cable_id
-        ORDER BY a.score DESC
+        SELECT * FROM (
+            SELECT DISTINCT ON (a.mmsi) a.id, a.mmsi, a.seen_at, a.sog, a.distance_m, a.score,
+                   c.kind AS cable_kind, c.name AS cable_name,
+                   ST_SetSRID(ST_MakePoint(a.lon, a.lat), 4326) AS geom
+            FROM alerts a JOIN cables c ON c.id = a.cable_id
+            ORDER BY a.mmsi, a.seen_at DESC
+        ) AS latest_per_ship
+        ORDER BY score DESC
     """,
 }
 
