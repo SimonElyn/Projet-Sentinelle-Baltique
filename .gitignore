@@ -1,0 +1,12 @@
+# Secrets : ne jamais publier
+.env
+
+# Rapports PDF quotidiens : personnels, jamais publiés
+rapports/
+
+# Python
+__pycache__/
+.venv/
+
+# Paramètres locaux de Claude Code
+.claude/settings.local.json

@@ -1,0 +1,63 @@
+# Sentinelle Baltique
+
+Surveillance des navires qui passent près des câbles sous-marins de la mer Baltique.
+
+Le système reçoit les positions des navires en direct, repère les comportements
+suspects (par exemple un navire très lent juste au-dessus d'un câble), leur donne
+un score de risque, fait enquêter des agents IA locaux et affiche le tout sur un
+globe 3D.
+
+> **Un humain décide toujours.** Le système propose, il ne sanctionne rien.
+> L'envoi d'alertes vers l'extérieur est **simulé**.
+
+## Pourquoi ce projet
+
+Plusieurs câbles et gazoducs de la Baltique ont été endommagés ces dernières
+années, souvent par des ancres traînées par des navires. Repérer tôt un
+comportement anormal près d'un câble permet de prévenir les opérateurs.
+
+## Comment ça marche (vue d'ensemble)
+
+```
+ Navires (AIS)          Câbles (EMODnet)
+      │                       │
+      ▼                       ▼
+ Réception MQTT ──► Kafka ──► Règles + Spark ──► PostGIS
+                                   │                │
+                                   ▼                ▼
+                         Score de risque      Globe 3D (CesiumJS)
+                                   │
+                                   ▼
+                     Agents IA locaux (Ollama) ──► Rapport ──► Humain
+```
+
+## Sources de données
+
+| Donnée | Source | Accès | Licence |
+|---|---|---|---|
+| Positions des navires (AIS) | [Digitraffic](https://www.digitraffic.fi/en/marine-traffic/) (Fintraffic, Finlande) | MQTT sur websocket, `wss://meri.digitraffic.fi:443/mqtt`, topics `vessels-v2/#` | à vérifier à l'étape 4 |
+| Câbles sous-marins | [EMODnet Human Activities](https://emodnet.ec.europa.eu/en/human-activities) | Téléchargement de fichiers | à vérifier à l'étape 3 |
+| Images radar (bonus) | xView3, Sentinel-1 (Copernicus) | Fichiers, pas en temps réel | à vérifier avant usage |
+
+Chaque licence est vérifiée dans la documentation officielle **avant** d'écrire
+le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
+
+## Avancement
+
+| # | Étape | État |
+|---|---|---|
+| 1 | Structure et README | fait |
+| 2 | PostGIS avec Docker | à faire |
+| 3 | Chargement des câbles | à faire |
+| 4 | Réception des positions AIS | à faire |
+| 5 | Envoi dans Kafka | à faire |
+| 6 | Alerte : navire lent près d'un câble | à faire |
+| 7 | Tests des règles | à faire |
+| 8 | Globe 3D simple | à faire |
+| 9 | Nettoyage avec Spark | à faire |
+| 10 | Détection d'anomalies + MLflow | à faire |
+| 11 | Agents : enquêteur, contradicteur, rédacteur | à faire |
+| 12 | API, Airflow, surveillance, mise en ligne | à faire |
+
+Les mots de passe iront dans un fichier `.env`, jamais envoyé sur GitHub
+(voir `.gitignore`).
