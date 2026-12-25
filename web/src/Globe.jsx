@@ -1,11 +1,11 @@
 import {
   ArcType, BoundingSphere, Cartesian3, Color, DistanceDisplayCondition, GeoJsonDataSource,
-  HeadingPitchRange, Math as CesiumMath, NearFarScalar, PolylineGlowMaterialProperty,
+  HeadingPitchRange, ImageryLayer, Math as CesiumMath, NearFarScalar, PolylineGlowMaterialProperty,
   ScreenSpaceEventType, Viewer,
 } from "cesium";
 import "cesium/Build/Cesium/Widgets/widgets.css";
 import { useEffect, useRef } from "react";
-import { borderLines, dotsLayer, gridLines, landLayer } from "./hologram.js";
+import { hologramProvider } from "./hologram.js";
 
 const CABLE_COLORS = {
   telecom: Color.fromCssColorString("#ff7ae0"),
@@ -27,9 +27,6 @@ const ZONE = [9, 53, 31, 53, 31, 66, 9, 66, 9, 53];
 // Hauteur du faisceau d'une alerte à 100 % de risque.
 const BEAM_METERS = 600_000;
 
-// En dessous de cette altitude, la trame de points des continents serait floue.
-const DOTS_MIN_ALTITUDE = 1_200_000;
-
 function flyTo(viewer, { lon, lat, pitch, range }, duration) {
   viewer.camera.flyToBoundingSphere(new BoundingSphere(Cartesian3.fromDegrees(lon, lat)), {
     offset: new HeadingPitchRange(0, CesiumMath.toRadians(pitch), range),
@@ -39,19 +36,13 @@ function flyTo(viewer, { lon, lat, pitch, range }, duration) {
 
 function createViewer(container) {
   const viewer = new Viewer(container, {
-    baseLayer: landLayer(),
+    baseLayer: new ImageryLayer(hologramProvider()),
     skyBox: false,
     // L'image n'est redessinée que si quelque chose change : économise la machine.
     requestRenderMode: true,
     animation: false, timeline: false, geocoder: false, homeButton: false, infoBox: false,
     baseLayerPicker: false, sceneModePicker: false, navigationHelpButton: false,
     fullscreenButton: false, selectionIndicator: false,
-  });
-  const dots = dotsLayer();
-  viewer.imageryLayers.add(dots);
-  viewer.camera.percentageChanged = 0.1;
-  viewer.camera.changed.addEventListener(() => {
-    dots.show = viewer.camera.positionCartographic.height > DOTS_MIN_ALTITUDE;
   });
   const { scene } = viewer;
   scene.backgroundColor = Color.fromCssColorString("#01060b");
@@ -74,25 +65,24 @@ export default function Globe({ cables, alerts, selected, onSelect, view }) {
     const viewer = createViewer(container.current);
     viewerRef.current = viewer;
     flyTo(viewer, VIEWS.planet, 0);
-    const show = (source) => !viewer.isDestroyed() && viewer.dataSources.add(source);
 
-    borderLines().then(show);
-    gridLines().forEach((line) => viewer.entities.add(line));
     viewer.entities.add({
       polyline: {
         positions: Cartesian3.fromDegreesArray(ZONE),
         arcType: ArcType.RHUMB, // suit les parallèles, comme le filtre
+        clampToGround: true,
         width: 2,
         material: Color.WHITE,
       },
     });
 
-    GeoJsonDataSource.load(cables).then((source) => {
+    // Plaqués au sol : sinon, de près, les lignes passent en partie sous la surface.
+    GeoJsonDataSource.load(cables, { clampToGround: true }).then((source) => {
       for (const entity of source.entities.values) {
         entity.polyline.width = 2.5;
         entity.polyline.material = CABLE_COLORS[entity.properties.kind.getValue()];
       }
-      show(source);
+      if (!viewer.isDestroyed()) viewer.dataSources.add(source);
     });
 
     for (const alert of alerts.features) {
