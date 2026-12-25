@@ -72,7 +72,7 @@ export default function App() {
         <footer>
           Navires : Fintraffic / digitraffic.fi, CC BY 4.0, et <a href="https://openwaters.io/ais/">Open Waters AIS</a>. Câbles : EMODnet, Cogea Srl, CC BY 4.0.{" "}
           <a href="https://www.openstreetmap.org/copyright">© les contributeurs d'OpenStreetMap</a>, ODbL.
-          Pays : Natural Earth. Anneau rouge : plus il est rempli, plus le risque est élevé. Chiffre : navires regroupés, clique pour zoomer. Cadre en pointillés : zone surveillée.
+          Pays : Natural Earth. Point rouge : navire à vérifier. Cadre en pointillés : zone surveillée.
         </footer>
       </aside>
     </>

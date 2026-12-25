@@ -21,7 +21,7 @@ const VIEWS = {
   baltic: { lon: 20.5, lat: 59, pitch: -48, range: 2_400_000 },
 };
 const ALERT_VIEW = { pitch: -60, range: 60_000 };
-const CLOSEST_METERS = 8_000;
+const CLICK_PIXELS = 14;
 
 // Mêmes limites que le filtre des positions dans sentinelle/ais.py.
 const ZONE = [9, 53, 31, 53, 31, 66, 9, 66, 9, 53];
@@ -91,15 +91,8 @@ export default function Globe({ cables, alerts, selected, onSelect, view }) {
 
     viewer.dataSources.add(shipsLayer(alerts));
     viewer.screenSpaceEventHandler.setInputAction((click) => {
-      const picked = viewer.scene.pick(click.position)?.id;
-      if (Array.isArray(picked)) {
-        const sphere = BoundingSphere.fromPoints(picked.map((ship) => ship.position.getValue()));
-        const range = Math.max(sphere.radius * 4, CLOSEST_METERS);
-        viewer.camera.flyToBoundingSphere(sphere, {
-          offset: new HeadingPitchRange(0, CesiumMath.toRadians(ALERT_VIEW.pitch), range), duration: 1.5,
-        });
-        return;
-      }
+      // Zone de clic plus large que le point, sinon il serait difficile à viser.
+      const picked = viewer.scene.pick(click.position, CLICK_PIXELS, CLICK_PIXELS)?.id;
       const alert = alerts.features.find((a) => String(a.properties.id) === picked?.id);
       if (alert) onSelect(alert);
     }, ScreenSpaceEventType.LEFT_CLICK);
@@ -117,7 +110,7 @@ export default function Globe({ cables, alerts, selected, onSelect, view }) {
     flyTo(viewer, { lon, lat, ...ALERT_VIEW }, 2);
     const target = viewer.entities.add({
       position: Cartesian3.fromDegrees(lon, lat),
-      billboard: { image: targetIcon(), scale: 0.7, disableDepthTestDistance: ALWAYS_ON_TOP_METERS },
+      billboard: { image: targetIcon(), scale: 0.4, disableDepthTestDistance: ALWAYS_ON_TOP_METERS },
     });
     return () => !viewer.isDestroyed() && viewer.entities.remove(target);
   }, [selected, view]);
