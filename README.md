@@ -54,8 +54,10 @@ le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
 
 EMODnet ne donne en Baltique que les câbles des eaux allemandes. OpenStreetMap ajoute
 les autres (Estlink, NordBalt, SwePol, C-Lion1...). Il est rempli par des bénévoles :
-un câble peut encore manquer ou être mal placé, et les tronçons sans nom de moins de
-5 km sont ignorés. Un navire peut donc passer sur un câble absent de la carte sans
+un câble peut encore manquer ou être mal placé, et les petits tronçons isolés sans
+nom (moins de 5 km, ou 20 km si le type est inconnu) sont ignorés. Certaines lignes s'arrêtent en mer à une éolienne ;
+d'autres, comme SE-D 4 ou DK-G 3, parce que la suite n'est dans aucune source ouverte
+trouvée. Un navire peut donc passer sur un câble absent de la carte sans
 déclencher d'alerte.
 
 ## Limites connues de la règle

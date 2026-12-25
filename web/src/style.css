@@ -29,6 +29,7 @@ nav button[aria-pressed="true"] { color: #04121d; background: var(--cyan); }
 }
 .telecom { color: #ff7ae0; }
 .power { color: #ffe14d; }
+.unknown { color: #6dff9c; }
 .pipeline { color: #ff9d3c; }
 .alerts button {
   display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem;

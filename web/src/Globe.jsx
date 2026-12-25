@@ -10,6 +10,7 @@ import { hologramProvider } from "./hologram.js";
 const CABLE_COLORS = {
   telecom: Color.fromCssColorString("#ff7ae0"),
   power: Color.fromCssColorString("#ffe14d"),
+  unknown: Color.fromCssColorString("#6dff9c"),
   pipeline: Color.fromCssColorString("#ff9d3c"),
 };
 const ALERT_COLOR = Color.fromCssColorString("#ff2f45");

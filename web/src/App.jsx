@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Globe from "./Globe.jsx";
 
 const VIEW_BUTTONS = [["planet", "Planète", Earth], ["baltic", "Mer Baltique", Waves]];
-const KINDS = { telecom: "câble télécom", power: "câble électrique", pipeline: "gazoduc" };
+const KINDS = { telecom: "câble télécom", power: "câble électrique", pipeline: "gazoduc", unknown: "câble de type inconnu" };
 
 async function loadGeojson(name) {
   const response = await fetch(`/data/${name}.geojson`);
