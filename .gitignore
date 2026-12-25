@@ -7,6 +7,3 @@ rapports/
 # Python
 __pycache__/
 .venv/
-
-# Paramètres locaux de Claude Code
-.claude/settings.local.json
