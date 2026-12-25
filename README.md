@@ -35,7 +35,7 @@ comportement anormal près d'un câble permet de prévenir les opérateurs.
 
 | Donnée | Source | Accès | Licence |
 |---|---|---|---|
-| Positions des navires (AIS) | [Digitraffic](https://www.digitraffic.fi/en/marine-traffic/) (Fintraffic, Finlande) | MQTT sur websocket, `wss://meri.digitraffic.fi:443/mqtt`, topics `vessels-v2/#` | à vérifier à l'étape 4 |
+| Positions des navires (AIS) | [Digitraffic](https://www.digitraffic.fi/en/marine-traffic/) (Fintraffic, Finlande) | MQTT sur websocket, `wss://meri.digitraffic.fi:443/mqtt`, topic `vessels-v2/+/location` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Câbles et gazoducs | [EMODnet Human Activities](https://emodnet.ec.europa.eu/en/human-activities) | Service WFS : couches `bshcontiscables`, `pcablesbshcontis`, `pipelines` (gaz seulement) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Images radar (bonus) | xView3, Sentinel-1 (Copernicus) | Fichiers, pas en temps réel | à vérifier avant usage |
 
@@ -43,6 +43,8 @@ Chaque licence est vérifiée dans la documentation officielle **avant** d'écri
 le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
 
 **Attributions**
+- Positions des navires : « Source: Fintraffic / digitraffic.fi, license CC 4.0 BY ».
+  Les positions sont filtrées (zone Baltique, vitesse connue) avant usage.
 - Câbles et gazoducs : « This data was downloaded from the EMODnet Portal
   (https://emodnet.ec.europa.eu/en/). The data originator is Cogea Srl. »
   Limite connue : en Baltique, EMODnet ne couvre que les câbles déclarés par
@@ -55,7 +57,7 @@ le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
 | 1 | Structure et README | fait |
 | 2 | PostGIS avec Docker | fait |
 | 3 | Chargement des câbles | fait |
-| 4 | Réception des positions AIS | à faire |
+| 4 | Réception des positions AIS | fait |
 | 5 | Envoi dans Kafka | à faire |
 | 6 | Alerte : navire lent près d'un câble | à faire |
 | 7 | Tests des règles | à faire |
@@ -76,6 +78,7 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 python -m sentinelle.cables # télécharge et charge les câbles
+python -m sentinelle.ais --seconds 30  # affiche les positions AIS en direct
 python -m pytest            # lance les tests
 ```
 
