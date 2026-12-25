@@ -24,26 +24,25 @@ SOG_UNKNOWN = 102.3
 log = logging.getLogger(__name__)
 
 
+def make_position(mmsi: int, seen_at: int, lat: float, lon: float,
+                  sog: float, cog: float) -> dict | None:
+    """Position au format commun, ou None si elle est hors zone ou sans vitesse."""
+    if not (LAT_MIN <= lat <= LAT_MAX and LON_MIN <= lon <= LON_MAX):
+        return None
+    if sog >= SOG_UNKNOWN:
+        return None
+    return {"mmsi": mmsi, "time": seen_at, "lat": lat, "lon": lon, "sog": sog, "cog": cog}
+
+
 def parse_location(topic: str, payload: bytes) -> dict | None:
     """Transforme un message MQTT en position, ou None s'il est inutilisable."""
     try:
         mmsi = int(topic.split("/")[1])
         data = json.loads(payload)
-        lat, lon, sog = float(data["lat"]), float(data["lon"]), float(data["sog"])
+        return make_position(mmsi, int(data["time"]), float(data["lat"]), float(data["lon"]),
+                             float(data["sog"]), float(data.get("cog", 360.0)))
     except (IndexError, ValueError, KeyError, TypeError):
         return None
-    if not (LAT_MIN <= lat <= LAT_MAX and LON_MIN <= lon <= LON_MAX):
-        return None
-    if sog >= SOG_UNKNOWN:
-        return None
-    return {
-        "mmsi": mmsi,
-        "time": int(data["time"]),
-        "lat": lat,
-        "lon": lon,
-        "sog": sog,
-        "cog": float(data.get("cog", 360.0)),
-    }
 
 
 def listen(handle: Callable[[dict], None], seconds: float | None) -> None:

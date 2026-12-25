@@ -66,7 +66,7 @@ export default function App() {
           })}
         </ul>
         <footer>
-          Navires : Fintraffic / digitraffic.fi, CC BY 4.0. Câbles : EMODnet, Cogea Srl, CC BY 4.0.{" "}
+          Navires : Fintraffic / digitraffic.fi, CC BY 4.0, et <a href="https://openwaters.io/ais/">Open Waters AIS</a>. Câbles : EMODnet, Cogea Srl, CC BY 4.0.{" "}
           <a href="https://www.openstreetmap.org/copyright">© les contributeurs d'OpenStreetMap</a>, ODbL.
           Pays : Natural Earth. Faisceau rouge : plus il est haut, plus le risque est élevé. Cadre blanc : zone surveillée.
         </footer>

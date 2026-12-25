@@ -36,6 +36,7 @@ comportement anormal près d'un câble permet de prévenir les opérateurs.
 | Donnée | Source | Accès | Licence |
 |---|---|---|---|
 | Positions des navires (AIS) | [Digitraffic](https://www.digitraffic.fi/en/marine-traffic/) (Fintraffic, Finlande) | MQTT sur websocket, `wss://meri.digitraffic.fi:443/mqtt`, topic `vessels-v2/+/location` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Navires du sud de la Baltique | [Open Waters AIS](https://openwaters.io/ais/) (récepteurs de bénévoles) | Flux web continu, `https://ais.openwaters.io/v1/stream` | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), service gratuit pour un usage non commercial |
 | Câbles et gazoducs | [EMODnet Human Activities](https://emodnet.ec.europa.eu/en/human-activities) | Service WFS : couches `bshcontiscables`, `pcablesbshcontis`, `pipelines` (gaz, pétrole, et longues conduites au contenu non précisé) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Câbles électriques et télécoms | [OpenStreetMap](https://www.openstreetmap.org/copyright) | API Overpass, `python -m sentinelle.osm` | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | Côtes et frontières | [Natural Earth](https://www.naturalearthdata.com/), via le paquet `world-atlas` | Livré avec la page web | Domaine public |
@@ -47,6 +48,7 @@ le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
 **Attributions**
 - Positions des navires : « Source: Fintraffic / digitraffic.fi, license CC 4.0 BY ».
   Les positions sont filtrées (zone Baltique, vitesse connue) avant usage.
+- Navires du sud : « Open Waters AIS (https://openwaters.io/ais/) ».
 - Câbles et gazoducs : « This data was downloaded from the EMODnet Portal
   (https://emodnet.ec.europa.eu/en/). The data originator is Cogea Srl. »
 - Câbles électriques et télécoms : © les contributeurs d'OpenStreetMap, licence ODbL.
@@ -61,6 +63,9 @@ trouvée. Un navire peut donc passer sur un câble absent de la carte sans
 déclencher d'alerte.
 
 ## Limites connues de la règle
+
+Au sud, seuls les navires captés par des bénévoles sont visibles, surtout près des
+côtes : une zone vide sur la carte ne veut pas dire qu'il n'y a aucun navire.
 
 Un navire à l'ancre ou à quai près d'un gazoduc est lent et proche : il déclenche
 une alerte même s'il est innocent. Une alerte est donc une question posée à un
@@ -99,7 +104,8 @@ pip install -r requirements.txt
 python -m sentinelle.cables # câbles et gazoducs d'EMODnet
 python -m sentinelle.osm    # puis les câbles d'OpenStreetMap
 python -m sentinelle.ais --seconds 30  # affiche les positions AIS en direct
-python -m sentinelle.producer          # envoie les positions dans Kafka
+python -m sentinelle.producer          # navires du nord vers Kafka
+python -m sentinelle.producer --source sud  # navires du sud (autre terminal)
 python -m sentinelle.alerts            # dans un autre terminal : crée les alertes
 python -m pytest            # lance les tests
 ```
