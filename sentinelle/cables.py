@@ -24,6 +24,9 @@ LAYERS = {
 # Les tuyaux d'eau et d'égout longent les côtes : ils créeraient de fausses
 # alertes dans chaque port. On ne garde que les gros conduits d'énergie.
 KEPT_PIPELINE_MEDIUMS = {"Gas", "Oil"}
+# Contenu parfois non renseigné, même pour le Balticconnector (gaz, 98 km) :
+# dans ce cas, on garde les conduites trop longues pour être un simple égout.
+LONG_PIPELINE_METERS = 20_000
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cables (
@@ -69,10 +72,17 @@ def fetch_layer(layer: str) -> list[dict]:
         return json.load(response)["features"]
 
 
+def is_energy_pipeline(props: dict) -> bool:
+    medium = props.get("medium")
+    if medium is None:
+        return (props.get("length_m") or 0) >= LONG_PIPELINE_METERS
+    return medium in KEPT_PIPELINE_MEDIUMS
+
+
 def to_rows(features: list[dict], kind: str) -> Iterator[Row]:
     for feature in features:
         props = feature["properties"]
-        if kind == "pipeline" and props.get("medium") not in KEPT_PIPELINE_MEDIUMS:
+        if kind == "pipeline" and not is_energy_pipeline(props):
             continue
         name = props.get("name_") or props.get("name")
         yield feature["id"], kind, name, json.dumps(feature["geometry"])
