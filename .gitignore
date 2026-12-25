@@ -7,3 +7,8 @@ rapports/
 # Python
 __pycache__/
 .venv/
+
+# Page web : paquets installés, version construite, données exportées
+node_modules/
+dist/
+web/public/data/

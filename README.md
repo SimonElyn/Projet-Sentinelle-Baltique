@@ -56,6 +56,9 @@ Un navire à l'ancre ou à quai près d'un gazoduc est lent et proche : il décl
 une alerte même s'il est innocent. Une alerte est donc une question posée à un
 humain, pas une accusation.
 
+Certains tracés EMODnet sont schématiques (Nord Stream 2 est presque droit dans le
+golfe de Finlande) : la distance affichée y est approximative.
+
 ## Avancement
 
 | # | Étape | État |
@@ -67,7 +70,7 @@ humain, pas une accusation.
 | 5 | Envoi dans Kafka | fait |
 | 6 | Alerte : navire lent près d'un câble | fait |
 | 7 | Tests des règles | fait |
-| 8 | Globe 3D simple | à faire |
+| 8 | Globe 3D simple | fait |
 | 9 | Nettoyage avec Spark | à faire |
 | 10 | Détection d'anomalies + MLflow | à faire |
 | 11 | Agents : enquêteur, contradicteur, rédacteur | à faire |
@@ -75,7 +78,7 @@ humain, pas une accusation.
 
 ## Démarrer
 
-Prérequis : Git, Docker Desktop, Python 3.12.
+Prérequis : Git, Docker Desktop, Python 3.12, Node 24.
 
 ```powershell
 copy .env.example .env      # puis choisir un vrai mot de passe dans .env
@@ -88,6 +91,15 @@ python -m sentinelle.ais --seconds 30  # affiche les positions AIS en direct
 python -m sentinelle.producer          # envoie les positions dans Kafka
 python -m sentinelle.alerts            # dans un autre terminal : crée les alertes
 python -m pytest            # lance les tests
+```
+
+Pour voir le globe 3D, puis ouvrir http://localhost:5173 :
+
+```powershell
+python -m sentinelle.export # écrit les câbles et alertes pour la page web
+cd web
+npm install
+npm run dev
 ```
 
 Le fichier `.env` contient les mots de passe : il n'est jamais envoyé sur
