@@ -38,10 +38,14 @@ CREATE INDEX IF NOT EXISTS cables_geog_idx ON cables USING gist ((geom::geograph
 
 # Les tracés bruts ont 900 000 points, trop lourds à comparer à chaque position.
 # 0.0001 degré (environ 10 m) en garde moins de 4 000 : négligeable face au seuil
-# d'alerte. ON CONFLICT : recharger ne casse pas les alertes liées à un câble.
+# d'alerte. ST_Segmentize recoupe ensuite les longs segments : entre deux points
+# éloignés, PostGIS suit la courbure de la Terre et s'écarterait du vrai tracé
+# (jusqu'à 985 m sur Nord Stream 2).
+# ON CONFLICT : recharger ne casse pas les alertes liées à un câble.
 UPSERT = """
 INSERT INTO cables (source_id, kind, name, geom)
-VALUES (%s, %s, %s, ST_Multi(ST_SimplifyPreserveTopology(ST_GeomFromGeoJSON(%s), 0.0001)))
+VALUES (%s, %s, %s, ST_Multi(ST_Segmentize(
+    ST_SimplifyPreserveTopology(ST_GeomFromGeoJSON(%s), 0.0001), 0.05)))
 ON CONFLICT (source_id) DO UPDATE
 SET kind = EXCLUDED.kind, name = EXCLUDED.name, geom = EXCLUDED.geom
 """

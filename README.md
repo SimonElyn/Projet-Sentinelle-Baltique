@@ -50,6 +50,12 @@ le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
   Limite connue : en Baltique, EMODnet ne couvre que les câbles déclarés par
   l'Allemagne (BSH-CONTIS) et les gazoducs (Nord Stream, Balticconnector).
 
+## Limites connues de la règle
+
+Un navire à l'ancre ou à quai près d'un gazoduc est lent et proche : il déclenche
+une alerte même s'il est innocent. Une alerte est donc une question posée à un
+humain, pas une accusation.
+
 ## Avancement
 
 | # | Étape | État |
@@ -60,7 +66,7 @@ le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
 | 4 | Réception des positions AIS | fait |
 | 5 | Envoi dans Kafka | fait |
 | 6 | Alerte : navire lent près d'un câble | fait |
-| 7 | Tests des règles | à faire |
+| 7 | Tests des règles | fait |
 | 8 | Globe 3D simple | à faire |
 | 9 | Nettoyage avec Spark | à faire |
 | 10 | Détection d'anomalies + MLflow | à faire |
