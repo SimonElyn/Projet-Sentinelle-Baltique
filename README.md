@@ -36,11 +36,17 @@ comportement anormal près d'un câble permet de prévenir les opérateurs.
 | Donnée | Source | Accès | Licence |
 |---|---|---|---|
 | Positions des navires (AIS) | [Digitraffic](https://www.digitraffic.fi/en/marine-traffic/) (Fintraffic, Finlande) | MQTT sur websocket, `wss://meri.digitraffic.fi:443/mqtt`, topics `vessels-v2/#` | à vérifier à l'étape 4 |
-| Câbles sous-marins | [EMODnet Human Activities](https://emodnet.ec.europa.eu/en/human-activities) | Téléchargement de fichiers | à vérifier à l'étape 3 |
+| Câbles et gazoducs | [EMODnet Human Activities](https://emodnet.ec.europa.eu/en/human-activities) | Service WFS : couches `bshcontiscables`, `pcablesbshcontis`, `pipelines` (gaz seulement) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Images radar (bonus) | xView3, Sentinel-1 (Copernicus) | Fichiers, pas en temps réel | à vérifier avant usage |
 
 Chaque licence est vérifiée dans la documentation officielle **avant** d'écrire
 le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
+
+**Attributions**
+- Câbles et gazoducs : « This data was downloaded from the EMODnet Portal
+  (https://emodnet.ec.europa.eu/en/). The data originator is Cogea Srl. »
+  Limite connue : en Baltique, EMODnet ne couvre que les câbles déclarés par
+  l'Allemagne (BSH-CONTIS) et les gazoducs (Nord Stream, Balticconnector).
 
 ## Avancement
 
@@ -48,7 +54,7 @@ le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
 |---|---|---|
 | 1 | Structure et README | fait |
 | 2 | PostGIS avec Docker | fait |
-| 3 | Chargement des câbles | à faire |
+| 3 | Chargement des câbles | fait |
 | 4 | Réception des positions AIS | à faire |
 | 5 | Envoi dans Kafka | à faire |
 | 6 | Alerte : navire lent près d'un câble | à faire |
@@ -61,11 +67,16 @@ le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
 
 ## Démarrer
 
-Prérequis : Git, Docker Desktop.
+Prérequis : Git, Docker Desktop, Python 3.12.
 
 ```powershell
 copy .env.example .env      # puis choisir un vrai mot de passe dans .env
 docker compose up -d --wait # lance la base PostgreSQL + PostGIS
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python -m sentinelle.cables # télécharge et charge les câbles
+python -m pytest            # lance les tests
 ```
 
 Le fichier `.env` contient les mots de passe : il n'est jamais envoyé sur
