@@ -19,7 +19,7 @@ comportement anormal près d'un câble permet de prévenir les opérateurs.
 ## Comment ça marche (vue d'ensemble)
 
 ```
- Navires (AIS)          Câbles (EMODnet)
+ Navires (AIS)          Câbles (EMODnet, OpenStreetMap)
       │                       │
       ▼                       ▼
  Réception MQTT ──► Kafka ──► Règles + Spark ──► PostGIS
@@ -37,6 +37,7 @@ comportement anormal près d'un câble permet de prévenir les opérateurs.
 |---|---|---|---|
 | Positions des navires (AIS) | [Digitraffic](https://www.digitraffic.fi/en/marine-traffic/) (Fintraffic, Finlande) | MQTT sur websocket, `wss://meri.digitraffic.fi:443/mqtt`, topic `vessels-v2/+/location` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Câbles et gazoducs | [EMODnet Human Activities](https://emodnet.ec.europa.eu/en/human-activities) | Service WFS : couches `bshcontiscables`, `pcablesbshcontis`, `pipelines` (gaz, pétrole, et longues conduites au contenu non précisé) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Câbles électriques et télécoms | [OpenStreetMap](https://www.openstreetmap.org/copyright) | API Overpass, `python -m sentinelle.osm` | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | Côtes et frontières | [Natural Earth](https://www.naturalearthdata.com/), via le paquet `world-atlas` | Livré avec la page web | Domaine public |
 | Images radar (bonus) | xView3, Sentinel-1 (Copernicus) | Fichiers, pas en temps réel | à vérifier avant usage |
 
@@ -48,10 +49,14 @@ le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
   Les positions sont filtrées (zone Baltique, vitesse connue) avant usage.
 - Câbles et gazoducs : « This data was downloaded from the EMODnet Portal
   (https://emodnet.ec.europa.eu/en/). The data originator is Cogea Srl. »
-  **Données incomplètes** : pour les câbles, EMODnet ne donne en Baltique que la
-  partie située dans les eaux allemandes. Il manque par exemple Estlink 1 et 2,
-  NordBalt, SwePol, Fenno-Skan, et la plus grande partie de C-Lion1. Un navire peut
-  donc passer sur un câble absent de la carte sans déclencher d'alerte.
+- Câbles électriques et télécoms : © les contributeurs d'OpenStreetMap, licence ODbL.
+  Une base de données tirée de ces tracés, si elle est publiée, doit garder cette licence.
+
+EMODnet ne donne en Baltique que les câbles des eaux allemandes. OpenStreetMap ajoute
+les autres (Estlink, NordBalt, SwePol, C-Lion1...). Il est rempli par des bénévoles :
+un câble peut encore manquer ou être mal placé, et les tronçons sans nom de moins de
+5 km sont ignorés. Un navire peut donc passer sur un câble absent de la carte sans
+déclencher d'alerte.
 
 ## Limites connues de la règle
 
@@ -89,7 +94,8 @@ docker compose up -d --wait # lance PostGIS et Kafka
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-python -m sentinelle.cables # télécharge et charge les câbles
+python -m sentinelle.cables # câbles et gazoducs d'EMODnet
+python -m sentinelle.osm    # puis les câbles d'OpenStreetMap
 python -m sentinelle.ais --seconds 30  # affiche les positions AIS en direct
 python -m sentinelle.producer          # envoie les positions dans Kafka
 python -m sentinelle.alerts            # dans un autre terminal : crée les alertes
