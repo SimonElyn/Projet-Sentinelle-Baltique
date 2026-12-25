@@ -1,4 +1,5 @@
 psycopg[binary]==3.3.11
+confluent-kafka==2.16.2
 paho-mqtt==2.2.0
 python-dotenv==1.2.4
 pytest==9.2.0

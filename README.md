@@ -58,7 +58,7 @@ le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
 | 2 | PostGIS avec Docker | fait |
 | 3 | Chargement des câbles | fait |
 | 4 | Réception des positions AIS | fait |
-| 5 | Envoi dans Kafka | à faire |
+| 5 | Envoi dans Kafka | fait |
 | 6 | Alerte : navire lent près d'un câble | à faire |
 | 7 | Tests des règles | à faire |
 | 8 | Globe 3D simple | à faire |
@@ -73,12 +73,13 @@ Prérequis : Git, Docker Desktop, Python 3.12.
 
 ```powershell
 copy .env.example .env      # puis choisir un vrai mot de passe dans .env
-docker compose up -d --wait # lance la base PostgreSQL + PostGIS
+docker compose up -d --wait # lance PostGIS et Kafka
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 python -m sentinelle.cables # télécharge et charge les câbles
 python -m sentinelle.ais --seconds 30  # affiche les positions AIS en direct
+python -m sentinelle.producer          # envoie les positions dans Kafka
 python -m pytest            # lance les tests
 ```
 
