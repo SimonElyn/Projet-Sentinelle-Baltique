@@ -6,14 +6,16 @@ import {
 } from "cesium";
 import "cesium/Build/Cesium/Widgets/widgets.css";
 import { useEffect, useRef } from "react";
-import { hologramProvider } from "./hologram.js";
+import { basemapProvider } from "./basemap.js";
+import { formatPosition } from "./format.js";
+import { placeLabels } from "./places.js";
 import { ALWAYS_ON_TOP_METERS, shipsLayer, targetIcon } from "./ships.js";
 
 const CABLE_COLORS = {
-  telecom: Color.fromCssColorString("#c58bff"),
-  power: Color.fromCssColorString("#ffe27a"),
-  unknown: Color.fromCssColorString("#8fa6b8"),
-  pipeline: Color.fromCssColorString("#ff9d3c"),
+  telecom: Color.fromCssColorString("#5fb0cc"),
+  power: Color.fromCssColorString("#d8b648"),
+  unknown: Color.fromCssColorString("#8b979b"),
+  pipeline: Color.fromCssColorString("#cf7438"),
 };
 
 // Aucun câble plus au nord : la carte 2D s'arrête là.
@@ -27,9 +29,15 @@ const ALERT_PITCH = -60;
 const ALERT_METERS = 60_000;
 const CLICK_PIXELS = 14;
 const MAX_PICKED = 10;
+const NO_POSITION = "hors carte";
 
 // Mêmes limites que le filtre des positions dans sentinelle/ais.py.
 const ZONE = [9, 53, 31, 53, 31, NORTH_LIMIT, 9, NORTH_LIMIT, 9, 53];
+
+function toDegrees(point) {
+  const { longitude, latitude } = Cartographic.fromCartesian(point);
+  return [CesiumMath.toDegrees(longitude), CesiumMath.toDegrees(latitude)];
+}
 
 function flyTo(viewer, { lon, lat, pitch, range }, duration) {
   viewer.camera.flyToBoundingSphere(new BoundingSphere(Cartesian3.fromDegrees(lon, lat)), {
@@ -63,7 +71,7 @@ function createViewer(container, flat) {
     sceneMode: flat ? SceneMode.SCENE2D : SceneMode.SCENE3D,
     // Sans cette projection, les pays du nord seraient étirés en largeur.
     mapProjection: new WebMercatorProjection(),
-    baseLayer: new ImageryLayer(hologramProvider(flat)),
+    baseLayer: new ImageryLayer(basemapProvider(flat)),
     // Même découpage que l'image : sinon le trait des côtes change d'épaisseur du nord au sud.
     ...(flat && { terrainProvider: new EllipsoidTerrainProvider({ tilingScheme: new WebMercatorTilingScheme() }) }),
     skyBox: false,
@@ -74,14 +82,14 @@ function createViewer(container, flat) {
     fullscreenButton: false, selectionIndicator: false,
   });
   const { scene } = viewer;
-  scene.backgroundColor = Color.fromCssColorString("#01060b");
-  scene.globe.baseColor = Color.fromCssColorString("#041a2b");
+  scene.backgroundColor = Color.fromCssColorString("#080c0e");
+  scene.globe.baseColor = Color.fromCssColorString("#0d1417");
   scene.globe.showGroundAtmosphere = false;
   if (flat) {
     scene.screenSpaceCameraController.maximumZoomDistance = FLAT_FARTHEST_METERS;
     scene.globe.cartographicLimitRectangle = Rectangle.fromDegrees(-180, -85, 180, NORTH_LIMIT);
   } else {
-    scene.skyAtmosphere.atmosphereLightIntensity = 90; // halo plus lumineux
+    scene.skyAtmosphere.atmosphereLightIntensity = 12;
     // De loin, on devine les pays de l'autre côté ; de près, la sphère est opaque.
     scene.globe.translucency.enabled = true;
     scene.globe.translucency.frontFaceAlphaByDistance = new NearFarScalar(4e6, 1, 9e6, 0.82);
@@ -91,19 +99,20 @@ function createViewer(container, flat) {
   return viewer;
 }
 
-async function addCables(viewer, cables, width, alpha) {
+async function addCables(viewer, cables) {
   // Sur le globe, on les plaque au sol : sinon, de près, ils passent en partie dessous.
   const clampToGround = viewer.scene.mode === SceneMode.SCENE3D;
   const source = await GeoJsonDataSource.load(cables, { clampToGround });
   for (const entity of source.entities.values) {
-    entity.polyline.width = width;
-    entity.polyline.material = CABLE_COLORS[entity.properties.kind.getValue()].withAlpha(alpha);
+    entity.polyline.width = 1.8;
+    entity.polyline.material = CABLE_COLORS[entity.properties.kind.getValue()];
   }
   if (!viewer.isDestroyed()) viewer.dataSources.add(source);
 }
 
 export default function Globe({ cables, alerts, selected, onSelect, view }) {
   const container = useRef(null);
+  const cursor = useRef(null);
   const viewerRef = useRef(null);
 
   useEffect(() => {
@@ -120,10 +129,9 @@ export default function Globe({ cables, alerts, selected, onSelect, view }) {
       },
     });
 
-    // Un large trait transparent sous un trait fin : l'effet lumineux de Cesium
-    // blanchit le centre des lignes, on ne distinguerait plus les couleurs.
-    addCables(viewer, cables, 6, 0.1).then(() => addCables(viewer, cables, 1.8, 1));
+    addCables(viewer, cables);
 
+    placeLabels().forEach((label) => viewer.entities.add(label));
     viewer.dataSources.add(shipsLayer(alerts));
     viewer.screenSpaceEventHandler.setInputAction((click) => {
       // Zone de clic plus large que le point, sinon il serait difficile à viser.
@@ -133,6 +141,11 @@ export default function Globe({ cables, alerts, selected, onSelect, view }) {
       const alert = alerts.features.find((a) => ids.includes(String(a.properties.id)));
       if (alert) onSelect(alert);
     }, ScreenSpaceEventType.LEFT_CLICK);
+    viewer.screenSpaceEventHandler.setInputAction(({ endPosition }) => {
+      const point = viewer.camera.pickEllipsoid(endPosition);
+      // Écrit directement dans la page : redessiner tout React à chaque mouvement serait lent.
+      cursor.current.textContent = point ? formatPosition(toDegrees(point)) : NO_POSITION;
+    }, ScreenSpaceEventType.MOUSE_MOVE);
 
     return () => viewer.destroy();
   }, [cables, alerts, onSelect, view.name]);
@@ -152,5 +165,10 @@ export default function Globe({ cables, alerts, selected, onSelect, view }) {
     return () => !viewer.isDestroyed() && viewer.entities.remove(target);
   }, [selected, view]);
 
-  return <div id="globe" ref={container} />;
+  return (
+    <div id="map">
+      <div id="globe" ref={container} />
+      <p className="cursor">Curseur <output ref={cursor}>{NO_POSITION}</output></p>
+    </div>
+  );
 }

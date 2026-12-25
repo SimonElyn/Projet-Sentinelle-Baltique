@@ -1,10 +1,18 @@
-// Dessine les navires en alerte : un point rouge fin par navire.
-import { Cartesian3, Color, CustomDataSource, NearFarScalar } from "cesium";
+// Dessine les navires en alerte : un point rouge de loin, un symbole OTAN de près.
+import { Cartesian3, Color, CustomDataSource, DistanceDisplayCondition } from "cesium";
+import ms from "milsymbol";
 
-const RED = Color.fromCssColorString("#ff3b50");
-const DARK = Color.fromCssColorString("#1a0308");
+const RED = "#f0443e";
+// Code de la norme APP-6 : navire marchand (XM) en surface, d'identité inconnue (U).
+// Surtout pas « hostile » : une alerte est une question, pas une accusation.
+const MERCHANT_SHIP = "SUSPXM---------";
+const SYMBOL_BELOW_METERS = 150_000;
 // De près, le sol ne coupe pas le point en deux ; de loin, la Terre le cache bien.
 export const ALWAYS_ON_TOP_METERS = 4e6;
+
+export function shipSymbol(size) {
+  return new ms.Symbol(MERCHANT_SHIP, { size, monoColor: RED, fill: false, strokeWidth: 6 });
+}
 
 /** Viseur posé sur le navire choisi. */
 export function targetIcon() {
@@ -13,13 +21,13 @@ export function targetIcon() {
   const ctx = canvas.getContext("2d");
   ctx.translate(40, 40);
   ctx.strokeStyle = "#fff";
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 3;
   for (let corner = 0; corner < 4; corner += 1) {
     ctx.rotate(Math.PI / 2);
     ctx.beginPath();
-    ctx.moveTo(36, 20);
-    ctx.lineTo(36, 36);
-    ctx.lineTo(20, 36);
+    ctx.moveTo(38, 24);
+    ctx.lineTo(38, 38);
+    ctx.lineTo(24, 38);
     ctx.stroke();
   }
   return canvas;
@@ -27,6 +35,7 @@ export function targetIcon() {
 
 export function shipsLayer(alerts) {
   const source = new CustomDataSource("navires");
+  const symbol = shipSymbol(40).asCanvas(); // affiché deux fois plus petit pour rester net
   for (const alert of alerts.features) {
     const [lon, lat] = alert.geometry.coordinates;
     source.entities.add({
@@ -34,10 +43,16 @@ export function shipsLayer(alerts) {
       position: Cartesian3.fromDegrees(lon, lat),
       point: {
         pixelSize: 5,
-        color: RED,
-        outlineColor: DARK, // sépare les points voisins
+        color: Color.fromCssColorString(RED),
+        outlineColor: Color.BLACK, // sépare les points voisins
         outlineWidth: 1,
-        scaleByDistance: new NearFarScalar(1e5, 1.4, 1e7, 0.6),
+        distanceDisplayCondition: new DistanceDisplayCondition(SYMBOL_BELOW_METERS, Infinity),
+        disableDepthTestDistance: ALWAYS_ON_TOP_METERS,
+      },
+      billboard: {
+        image: symbol,
+        scale: 0.5,
+        distanceDisplayCondition: new DistanceDisplayCondition(0, SYMBOL_BELOW_METERS),
         disableDepthTestDistance: ALWAYS_ON_TOP_METERS,
       },
     });

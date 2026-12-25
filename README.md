@@ -56,6 +56,10 @@ le code qui utilise la donnée, et l'attribution demandée est ajoutée ici.
   Une base de données tirée de ces tracés, si elle est publiée, doit garder cette licence.
 - Câbles estoniens : Kliimaministeerium, TTJA et Maa- ja Ruumiamet. Pour la fibre optique,
   le registre donne les permis accordés : un câble peut ne pas être encore posé.
+- Affichage : symboles militaires OTAN (APP-6) dessinés par
+  [milsymbol](https://github.com/spatialillusions/milsymbol) (MIT), police
+  [B612](https://b612-font.com/) d'Airbus (OFL). Un navire en alerte porte le symbole
+  « navire marchand, identité inconnue », jamais « hostile ».
 
 EMODnet ne donne en Baltique que les câbles des eaux allemandes. OpenStreetMap ajoute
 les autres (Estlink, NordBalt, SwePol, C-Lion1...). Il est rempli par des bénévoles :

@@ -1,19 +1,17 @@
-// Dessine la Terre en hologramme, sans photo. Comme une carte en ligne, la Terre
+// Dessine un fond de carte sobre, sans photo. Comme une carte en ligne, la Terre
 // est découpée en tuiles, redessinées à chaque niveau de zoom : tout reste net.
 import { Event, GeographicTilingScheme, WebMercatorTilingScheme } from "cesium";
 import { feature, mesh } from "topojson-client";
 import world from "world-atlas/countries-50m.json";
 
-const OCEAN = "#041a2b";
-const LAND = "#0b3a52";
-const LAND_DOTS = "#1f7d9e";
-const GRID = "#0d3347";
-const BORDERS = "#46c8ea";
-const BORDERS_GLOW = "rgb(70 200 234 / 22%)";
+const SEA = "#0d1417";
+const LAND = "#1c2528";
+const GRID = "rgb(150 175 185 / 9%)";
+const BORDERS = "#445359";
+const COASTS = "#80939a";
 
 const TILE = 512; // pixels
-const DOT_STEP = 16; // divise TILE : la trame se raccorde d'une tuile à l'autre
-const GRID_STEP = 15; // degrés
+const GRID_STEP = 5; // degrés
 const DETAILED_BELOW = 12; // côtes précises quand une tuile fait moins de 12 degrés
 const MAX_LEVEL = 11;
 
@@ -24,8 +22,8 @@ function mercatorY(lat) {
   const phi = (Math.max(-MERCATOR_MAX_LAT, Math.min(MERCATOR_MAX_LAT, lat)) * Math.PI) / 180;
   return (-Math.log(Math.tan(Math.PI / 4 + phi / 2)) * 180) / Math.PI;
 }
-const FLAT = { scheme: WebMercatorTilingScheme, toY: mercatorY, topSize: 360, stroke: 0.6 };
-const GLOBE = { scheme: GeographicTilingScheme, toY: (lat) => -lat, topSize: 180, stroke: 1 };
+const FLAT = { scheme: WebMercatorTilingScheme, toY: mercatorY, topSize: 360 };
+const GLOBE = { scheme: GeographicTilingScheme, toY: (lat) => -lat, topSize: 180 };
 
 /** Prépare un tracé (x = longitude, y vers le bas) et son cadre. */
 function toShape(lines, isLand, toY) {
@@ -56,34 +54,24 @@ function toShape(lines, isLand, toY) {
 
 function toMap(topology, toY) {
   const polygons = feature(topology, topology.objects.land).features.flatMap((f) => f.geometry.coordinates);
-  // Côtes et frontières : chaque ligne n'existe qu'une fois, même entre deux pays.
-  const lines = mesh(topology, topology.objects.countries).coordinates;
+  // Chaque ligne n'existe qu'une fois. Une frontière sépare deux pays, une côte un seul.
+  const toLines = (filter) => mesh(topology, topology.objects.countries, filter)
+    .coordinates.map((line) => toShape([line], false, toY));
   return {
     land: polygons.map((rings) => toShape(rings, true, toY)),
-    borders: lines.map((line) => toShape([line], false, toY)),
+    borders: toLines((a, b) => a !== b),
+    coasts: toLines((a, b) => a === b),
   };
 }
 
-function dotPattern(ctx) {
-  const tile = document.createElement("canvas");
-  tile.width = tile.height = DOT_STEP;
-  const dot = tile.getContext("2d");
-  dot.fillStyle = LAND;
-  dot.fillRect(0, 0, DOT_STEP, DOT_STEP);
-  dot.fillStyle = LAND_DOTS;
-  dot.arc(DOT_STEP / 2, DOT_STEP / 2, 2.2, 0, 2 * Math.PI);
-  dot.fill();
-  return ctx.createPattern(tile, "repeat");
-}
-
-function drawTile(map, { toY, topSize, stroke }, x, y, size) {
+function drawTile(map, { toY, topSize }, x, y, size) {
   const west = x * size - 180;
   const north = y * size - topSize / 2;
   const scale = TILE / size; // pixels par degré
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = TILE;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = OCEAN;
+  ctx.fillStyle = SEA;
   ctx.fillRect(0, 0, TILE, TILE);
 
   const margin = 6 / scale; // le halo d'une ligne voisine peut déborder ici
@@ -99,13 +87,8 @@ function drawTile(map, { toY, topSize, stroke }, x, y, size) {
     }
   }
 
-  const dots = dotPattern(ctx);
-  drawShapes(map.land, (path) => {
-    // La trame suit les pixels de la tuile, pas les degrés.
-    dots.setTransform(ctx.getTransform().inverse());
-    ctx.fillStyle = dots;
-    ctx.fill(path, "evenodd");
-  });
+  ctx.fillStyle = LAND;
+  drawShapes(map.land, (path) => ctx.fill(path, "evenodd"));
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = GRID;
@@ -115,16 +98,16 @@ function drawTile(map, { toY, topSize, stroke }, x, y, size) {
   }
 
   ctx.lineJoin = "round";
-  for (const [color, width] of [[BORDERS_GLOW, 9], [BORDERS, 2.4]]) {
+  for (const [shapes, color, width] of [[map.borders, BORDERS, 1.4], [map.coasts, COASTS, 1.7]]) {
     ctx.strokeStyle = color;
-    ctx.lineWidth = (width * stroke) / scale;
-    drawShapes(map.borders, (path) => ctx.stroke(path));
+    ctx.lineWidth = width / scale;
+    drawShapes(shapes, (path) => ctx.stroke(path));
   }
   return canvas;
 }
 
 /** Fournit les tuiles à Cesium, à la place d'un serveur d'images. */
-export function hologramProvider(flat) {
+export function basemapProvider(flat) {
   const projection = flat ? FLAT : GLOBE;
   const tilingScheme = new projection.scheme();
   const simpleMap = toMap(world, projection.toY);

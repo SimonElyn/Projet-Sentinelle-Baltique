@@ -7,9 +7,9 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@fontsource-variable/oxanium": "^6.0.0",
+    "@fontsource/b612": "^6.0.0",
     "cesium": "^1.148.1",
-    "lucide-react": "^1.96.0",
+    "milsymbol": "^3.0.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "topojson-client": "^3.1.0",
