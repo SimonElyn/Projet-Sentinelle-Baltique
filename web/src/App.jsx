@@ -1,8 +1,8 @@
-import { Earth, ShipWheel, TriangleAlert, Waves } from "lucide-react";
+import { Earth, Map as MapIcon, ShipWheel, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import Globe from "./Globe.jsx";
 
-const VIEW_BUTTONS = [["planet", "Planète", Earth], ["baltic", "Mer Baltique", Waves]];
+const VIEW_BUTTONS = [["flat", "Carte 2D", MapIcon], ["globe", "Globe 3D", Earth]];
 const KINDS = { telecom: "câble télécom", power: "câble électrique", pipeline: "gazoduc", unknown: "câble de type inconnu" };
 // En dessous, un navire à l'ancre bouge seulement avec les vagues.
 const STOPPED_KNOTS = 0.5;
@@ -18,7 +18,7 @@ export default function App() {
   const [error, setError] = useState(null);
   const [selected, setSelected] = useState(null);
   // Un objet neuf à chaque clic : recliquer sur la même vue y ramène la caméra.
-  const [view, setView] = useState({ name: "planet" });
+  const [view, setView] = useState({ name: "flat" });
 
   useEffect(() => {
     Promise.all([loadGeojson("cables"), loadGeojson("alerts")])
@@ -39,7 +39,7 @@ export default function App() {
         <p>Une alerte est une question posée à un humain, pas une accusation.</p>
         <nav>
           {VIEW_BUTTONS.map(([key, label, Icon]) => (
-            <button key={key} aria-pressed={!selected && view.name === key}
+            <button key={key} aria-pressed={view.name === key}
               onClick={() => { setSelected(null); setView({ name: key }); }}>
               <Icon size={16} aria-hidden /> {label}
             </button>
@@ -70,7 +70,7 @@ export default function App() {
           })}
         </ul>
         <footer>
-          Navires : Fintraffic / digitraffic.fi, CC BY 4.0, et <a href="https://openwaters.io/ais/">Open Waters AIS</a>. Câbles : EMODnet, Cogea Srl, CC BY 4.0.{" "}
+          Navires : Fintraffic / digitraffic.fi, CC BY 4.0, et <a href="https://openwaters.io/ais/">Open Waters AIS</a>. Câbles : EMODnet, Cogea Srl, CC BY 4.0 ; ministère du Climat, TTJA et Maa- ja Ruumiamet (Estonie), CC BY 4.0.{" "}
           <a href="https://www.openstreetmap.org/copyright">© les contributeurs d'OpenStreetMap</a>, ODbL.
           Pays : Natural Earth. Point rouge : navire à vérifier. Cadre en pointillés : zone surveillée.
         </footer>

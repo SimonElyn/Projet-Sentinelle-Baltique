@@ -1,7 +1,8 @@
 import {
-  ArcType, BoundingSphere, Cartesian3, Color, GeoJsonDataSource, HeadingPitchRange, ImageryLayer,
-  Math as CesiumMath, NearFarScalar, PolylineDashMaterialProperty,
-  ScreenSpaceEventType, Viewer,
+  ArcType, BoundingSphere, Cartesian3, Color, EllipsoidTerrainProvider, GeoJsonDataSource, HeadingPitchRange, ImageryLayer,
+  Math as CesiumMath, NearFarScalar, PolylineDashMaterialProperty, Rectangle,
+  SceneMode, ScreenSpaceEventType, Viewer, WebMercatorProjection,
+  WebMercatorTilingScheme,
 } from "cesium";
 import "cesium/Build/Cesium/Widgets/widgets.css";
 import { useEffect, useRef } from "react";
@@ -15,13 +16,15 @@ const CABLE_COLORS = {
   pipeline: Color.fromCssColorString("#ff9d3c"),
 };
 
-// Point visé, inclinaison de la caméra (-90 = vue du dessus) et distance en mètres.
-const VIEWS = {
-  planet: { lon: 15, lat: 38, pitch: -90, range: 13_500_000 },
-  baltic: { lon: 20.5, lat: 59, pitch: -48, range: 2_400_000 },
-};
-const ALERT_VIEW = { pitch: -60, range: 60_000 };
+// En 2D : le cadre à montrer (ouest, sud, est, nord).
+const FLAT_VIEW = Rectangle.fromDegrees(9, 53.3, 31, 66);
+const FLAT_FARTHEST_METERS = 5_000_000;
+// En 3D : point visé, inclinaison (-90 = vue du dessus) et distance en mètres.
+const GLOBE_VIEW = { lon: 20.5, lat: 57, pitch: -65, range: 5_000_000 };
+const ALERT_PITCH = -60;
+const ALERT_METERS = 60_000;
 const CLICK_PIXELS = 14;
+const MAX_PICKED = 10;
 
 // Mêmes limites que le filtre des positions dans sentinelle/ais.py.
 const ZONE = [9, 53, 31, 53, 31, 66, 9, 66, 9, 53];
@@ -33,9 +36,30 @@ function flyTo(viewer, { lon, lat, pitch, range }, duration) {
   });
 }
 
-function createViewer(container) {
+function showAll(viewer) {
+  if (viewer.scene.mode === SceneMode.SCENE2D) {
+    viewer.camera.setView({ destination: FLAT_VIEW });
+  } else {
+    flyTo(viewer, GLOBE_VIEW, 0);
+  }
+}
+
+function showShip(viewer, [lon, lat]) {
+  if (viewer.scene.mode === SceneMode.SCENE2D) {
+    viewer.camera.flyTo({ destination: Cartesian3.fromDegrees(lon, lat, ALERT_METERS), duration: 2 });
+  } else {
+    flyTo(viewer, { lon, lat, pitch: ALERT_PITCH, range: ALERT_METERS }, 2);
+  }
+}
+
+function createViewer(container, flat) {
   const viewer = new Viewer(container, {
-    baseLayer: new ImageryLayer(hologramProvider()),
+    sceneMode: flat ? SceneMode.SCENE2D : SceneMode.SCENE3D,
+    // Sans cette projection, les pays du nord seraient étirés en largeur.
+    mapProjection: new WebMercatorProjection(),
+    baseLayer: new ImageryLayer(hologramProvider(flat)),
+    // Même découpage que l'image : sinon le trait des côtes change d'épaisseur du nord au sud.
+    ...(flat && { terrainProvider: new EllipsoidTerrainProvider({ tilingScheme: new WebMercatorTilingScheme() }) }),
     skyBox: false,
     // L'image n'est redessinée que si quelque chose change : économise la machine.
     requestRenderMode: true,
@@ -47,18 +71,23 @@ function createViewer(container) {
   scene.backgroundColor = Color.fromCssColorString("#01060b");
   scene.globe.baseColor = Color.fromCssColorString("#041a2b");
   scene.globe.showGroundAtmosphere = false;
-  scene.skyAtmosphere.atmosphereLightIntensity = 90; // halo plus lumineux
-  // De loin, on devine les pays de l'autre côté ; de près, la sphère est opaque.
-  scene.globe.translucency.enabled = true;
-  scene.globe.translucency.frontFaceAlphaByDistance = new NearFarScalar(4e6, 1, 9e6, 0.82);
+  if (flat) {
+    scene.screenSpaceCameraController.maximumZoomDistance = FLAT_FARTHEST_METERS;
+  } else {
+    scene.skyAtmosphere.atmosphereLightIntensity = 90; // halo plus lumineux
+    // De loin, on devine les pays de l'autre côté ; de près, la sphère est opaque.
+    scene.globe.translucency.enabled = true;
+    scene.globe.translucency.frontFaceAlphaByDistance = new NearFarScalar(4e6, 1, 9e6, 0.82);
+  }
   scene.postProcessStages.fxaa.enabled = true; // bords lissés
   viewer.useBrowserRecommendedResolution = false; // net sur les écrans haute densité
   return viewer;
 }
 
 async function addCables(viewer, cables, width, alpha) {
-  // Plaqués au sol : sinon, de près, les lignes passent en partie sous la surface.
-  const source = await GeoJsonDataSource.load(cables, { clampToGround: true });
+  // Sur le globe, on les plaque au sol : sinon, de près, ils passent en partie dessous.
+  const clampToGround = viewer.scene.mode === SceneMode.SCENE3D;
+  const source = await GeoJsonDataSource.load(cables, { clampToGround });
   for (const entity of source.entities.values) {
     entity.polyline.width = width;
     entity.polyline.material = CABLE_COLORS[entity.properties.kind.getValue()].withAlpha(alpha);
@@ -71,9 +100,8 @@ export default function Globe({ cables, alerts, selected, onSelect, view }) {
   const viewerRef = useRef(null);
 
   useEffect(() => {
-    const viewer = createViewer(container.current);
+    const viewer = createViewer(container.current, view.name === "flat");
     viewerRef.current = viewer;
-    flyTo(viewer, VIEWS.planet, 0);
 
     viewer.entities.add({
       polyline: {
@@ -87,27 +115,29 @@ export default function Globe({ cables, alerts, selected, onSelect, view }) {
 
     // Un large trait transparent sous un trait fin : l'effet lumineux de Cesium
     // blanchit le centre des lignes, on ne distinguerait plus les couleurs.
-    addCables(viewer, cables, 8, 0.16).then(() => addCables(viewer, cables, 1.8, 1));
+    addCables(viewer, cables, 6, 0.1).then(() => addCables(viewer, cables, 1.8, 1));
 
     viewer.dataSources.add(shipsLayer(alerts));
     viewer.screenSpaceEventHandler.setInputAction((click) => {
       // Zone de clic plus large que le point, sinon il serait difficile à viser.
-      const picked = viewer.scene.pick(click.position, CLICK_PIXELS, CLICK_PIXELS)?.id;
-      const alert = alerts.features.find((a) => String(a.properties.id) === picked?.id);
+      // On regarde aussi sous le premier objet : un câble peut cacher le navire.
+      const ids = viewer.scene.drillPick(click.position, MAX_PICKED, CLICK_PIXELS, CLICK_PIXELS)
+        .map((picked) => picked.id?.id);
+      const alert = alerts.features.find((a) => ids.includes(String(a.properties.id)));
       if (alert) onSelect(alert);
     }, ScreenSpaceEventType.LEFT_CLICK);
 
     return () => viewer.destroy();
-  }, [cables, alerts, onSelect]);
+  }, [cables, alerts, onSelect, view.name]);
 
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!selected) {
-      flyTo(viewer, VIEWS[view.name], 2);
+      showAll(viewer);
       return undefined;
     }
     const [lon, lat] = selected.geometry.coordinates;
-    flyTo(viewer, { lon, lat, ...ALERT_VIEW }, 2);
+    showShip(viewer, [lon, lat]);
     const target = viewer.entities.add({
       position: Cartesian3.fromDegrees(lon, lat),
       billboard: { image: targetIcon(), scale: 0.4, disableDepthTestDistance: ALWAYS_ON_TOP_METERS },
